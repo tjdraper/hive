@@ -285,6 +285,35 @@ else
 fi
 readonly INSTALLER_IDENTITY="$installer_identity"
 
+# Signs an empty package with the Installer key, leaving productbuild's output in $signing_log.
+installer_signing_works() {
+    local dir status=0
+    dir="$(mktemp -d)"
+    pkgbuild --nopayload --identifier hive-release.signing-check "$dir/component.pkg" >/dev/null
+    productbuild --package "$dir/component.pkg" --sign "$INSTALLER_IDENTITY" --timestamp=none \
+        "$dir/signed.pkg" >"$dir/log" 2>&1 || status=$?
+    signing_log="$(cat "$dir/log")"
+    rm -rf "$dir"
+    return "$status"
+}
+
+# macOS asks before a tool uses a key it hasn't been allowed, such as one just imported, and over SSH
+# it can't ask, so signing fails. Signing an empty package now brings that to the start of the run,
+# rather than after the apps are notarized. At the screen, macOS asks; over SSH, the script lets Apple's
+# signing tools use the login keychain's keys, which asks for the login password in the terminal.
+if [[ -n "$INSTALLER_IDENTITY" ]] && ! installer_signing_works; then
+    grep -q "errSecInteractionNotAllowed" <<<"$signing_log" \
+        || { echo "$signing_log" >&2; fail "couldn't sign a package with the Developer ID Installer certificate"; }
+    [[ -t 0 ]] || fail "productbuild may not use the Developer ID Installer key without asking, and nothing here can answer (see Scripts/README.md)"
+    echo "macOS can't ask here whether productbuild may use the Developer ID Installer key, so this lets"
+    echo "Apple's signing tools use the login keychain's keys without asking. It needs your login password."
+    # It lists every key it changed on standard output; the password prompt goes to the terminal.
+    security set-key-partition-list -S apple-tool:,apple: -s "$HOME/Library/Keychains/login.keychain-db" >/dev/null \
+        || fail "couldn't let Apple's signing tools use the login keychain's keys"
+    installer_signing_works \
+        || { echo "$signing_log" >&2; fail "couldn't sign a package with the Developer ID Installer certificate"; }
+fi
+
 if [[ -z "$REHEARSAL" ]]; then
     read_asc_key
     notary_key=(--key "$asc_key_path" --key-id "$asc_key_id" --issuer "$asc_issuer_id")

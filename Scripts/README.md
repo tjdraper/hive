@@ -74,6 +74,8 @@ Two, both from Xcode → Settings → Accounts → your Apple ID → Manage Cert
 
 `security find-identity -v -p basic` lists both once they're in the keychain.
 
+macOS asks the first time a tool uses a newly imported key, which it can't do over SSH. The release script signs an empty package first, so this comes up at the start of the run rather than near the end. At the Mac's screen, choose **Always Allow**. Over SSH, the script runs `security set-key-partition-list -S apple-tool:,apple: -s` on the login keychain, which asks for your login password and lets Apple's signing tools use every key in that keychain without asking.
+
 ### Notarization credentials
 
 Notarizing uses the team's App Store Connect API key, the same one the other apps' release scripts use, read from 1Password at the start of each run. Touch ID asks once. The key is kept in a private temporary folder and deleted when the run ends, however it ends.
