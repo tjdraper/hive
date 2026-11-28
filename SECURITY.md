@@ -27,3 +27,25 @@ Hive holds SSH keys and database passwords for your servers, and copies of every
 **Recovery.** Recovery files hold every secret, encrypted to a recovery key that Hive never has: Beekeeper makes it, shows it once for your password manager, and gives Hive only the public half.
 
 **What it doesn't protect.** Snapshots on the backup drive aren't encrypted. They hold your servers' files and database dumps, so anyone with the drive, or with your account on the Hive Mac, can read them. Keep the drive somewhere only you can reach.
+
+## Scout
+
+Scout sends each server's metrics to Hive. It's built so that someone who takes over the Hive can't use it to reach into your servers, and someone who takes over a server can't use it to reach the Hive.
+
+**Scout only sends.** It never listens on a port, and never runs, reads, or changes anything because Hive asked over its connection. Hive's answers carry only acknowledgements and refusals. Everything it reads is fixed in Scout itself, never chosen by Hive. Installing and updating go over SSH instead, below.
+
+**It runs unprivileged,** as a `hive-scout` system user, under a systemd unit that locks down the rest of the system: no capabilities, no new privileges, a read-only system, and only its own state folder writable. On a Mac, only root can read other users' processes, so launchd starts Scout as root, but that process only takes samples and hands each one down a pipe to a second process running as `_hive-scout`. Root reads nothing back from it, nothing from the network, and nothing in the state folder.
+
+**Connecting.** Scout connects over TLS 1.3 on Hive's own port and pins Hive's key, as Beekeeper does, and refuses any other. After a restore or Regenerate Identity, every Scout has to enroll again. A Scout signs in with a challenge, as a device does, and its session reaches only Scout's routes, for its own server. A device's session can't use them either.
+
+**Its key.** Each Scout makes its own P-256 key when it enrolls, kept in a file only `hive-scout` can read, in `/var/lib/hive-scout` (`/Library/Application Support/Hive Scout/` on a Mac). Servers have no Secure Enclave, so root on the server can read it. With it, they can send false figures for that server and nothing else. Hive limits how often a Scout sends, how much, how many names it introduces, and which values it accepts, so a server that's been taken over can fill only its own share of the metrics database. Nothing a Scout sends goes into a command Hive runs. Removing a server's metrics, or the server, revokes its key at once.
+
+**Enrolling.** Adding metrics to a server gives it access to the Hive, so it needs Face ID, Touch ID, or the password, like pairing. The enrollment code is single-use and expires after 15 minutes. Scout reads it from standard input, so it never shows in `ps`, `sudo`'s log, or the journal. Scout enrolls through the pairing endpoint, so Hive answers nothing new without signing in.
+
+**The pasted command.** Beekeeper builds the command you paste as root itself, from the download address and SHA-256s built into Beekeeper, not from anything Hive sends. It checks the enrollment code and the SSH user's name against strict patterns first, so a Hive taken over by someone else can't slip a command of its own into it. The command downloads the binary into a temporary folder, and stops unless its SHA-256 matches. Nothing is piped from the internet into a shell.
+
+**Updates.** Scout never updates itself. Hive updates it over SSH, through `hive-scout manage`, which checks every update before installing it: a statement of its version, CPU type, and SHA-256, signed with the key that signs the apps' Sparkle updates, for a binary held in memory, and newer than the one installed. It stages the binary where only root can write and renames it into place. So whoever controls the Hive can install only genuine, current Scout releases. Hive itself installs only a Scout that `Hive.app` carries, checked against its signed statement.
+
+**The `sudo` rule.** Where Hive's SSH user has no root access, installing with `--ssh-user` lets that user run exactly `/usr/local/bin/hive-scout manage` as root without a password, with no other arguments, through `sudo`, or `doas` on servers without it. The name is checked before it's written, and the rule with `visudo -c` or `doas -C` before it's kept. `manage` reads one request: report Scout's status, update it to a newer signed release, enroll it again with a new code, give it the Hive's addresses, or uninstall it. So someone who took over the Hive could, through the rule, uninstall Scout, or enroll it with a Hive of their own so its figures go there instead. New addresses alone can't do that, since Scout still refuses any key but the one it pinned. They can't run anything else as root, or install anything but a genuine, newer Scout.
+
+Where Hive already signs in as root or has passwordless `sudo`, it installs Scout with that access, which it had anyway.

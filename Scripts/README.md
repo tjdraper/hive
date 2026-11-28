@@ -12,7 +12,7 @@ A release has three downloads:
 - **`Hive-<version>.zip`** is what Sparkle downloads to update Hive.
 - **`Beekeeper-<version>.zip`** installs and updates Beekeeper, which stays owned by you like any other app.
 
-Scout's binaries go with it, `hive-scout-linux-x86_64`, `hive-scout-linux-aarch64` and `hive-scout-macos-universal`, each with its signed `.statement`, and `hive-scout-SHA256SUMS`. The Mac binary is signed with Developer ID and notarized. The command Beekeeper builds to install Scout downloads them from the release, and `Hive.app` carries the same files in `Contents/Resources/Scout`, for installing and updating over SSH, with the Mac binary compressed, since exporting a Developer ID build would sign it again.
+Scout's binaries go with it, `hive-scout-linux-x86_64`, `hive-scout-linux-aarch64`, and `hive-scout-macos-universal`, each with its signed `.statement`, and `hive-scout-SHA256SUMS`. The Mac binary is signed with Developer ID and notarized. The command Beekeeper builds to install Scout downloads them from the release, and `Hive.app` carries the same files in `Contents/Resources/Scout`, for installing and updating over SSH, with the Mac binary compressed, since exporting a Developer ID build would sign it again.
 
 Versions are `YYYY.N`, or `YYYY.N.P` for a fix between releases. `CFBundleVersion` equals the version, so a version that shipped can't be rebuilt under the same name, and the script refuses a version that's already tagged. There's no beta channel.
 

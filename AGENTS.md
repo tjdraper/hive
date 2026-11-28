@@ -13,6 +13,7 @@
 - Don't hedge. Say what you think. If you don't know, say "I don't know."
 - Don't list options you aren't recommending. Give the recommendation. The user can ask for additional options if needed.
 - Never open with flattery ("Great question", "Good catch").
+- Use the Oxford comma in every list of three or more, in responses, docs, plans, comments, and commit messages: "rsync, SSH, and Docker", not "rsync, SSH and Docker". Much of the older text leaves it out; don't copy that.
 - Avoid: leverage, robust, seamless, comprehensive, holistic, "deep dive", "it's worth noting", "that said", "in essence", "the key insight", "you're absolutely right", "that's the whole story", "that's the crux of the issue", "smoking gun", "load bearing".
 - Avoid the "It's not X, it's Y" construction and the three-item-with-dashes rhythm.
 - When reporting a problem, state the problem and its cause. Skip the buildup.
