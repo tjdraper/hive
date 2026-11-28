@@ -4,8 +4,11 @@ import Testing
 struct ScoutCommandTests {
     private static let x86Hash = String(repeating: "a1", count: 32)
     private static let armHash = String(repeating: "b2", count: 32)
+    private static let macHash = String(repeating: "c3", count: 32)
     private static let folder = "https://github.com/example/hive/releases/download/v2026.5/"
-    private static let release = ScoutRelease(version: "0.2.0", downloadFolder: folder, sha256X86: x86Hash, sha256Arm: armHash)
+    private static let release = ScoutRelease(
+        version: "0.2.0", downloadFolder: folder, sha256X86: x86Hash, sha256Arm: armHash, sha256Mac: macHash
+    )
     /// As long as a code with one short address.
     private static let code = "scout1:" + String(repeating: "Ab0-_", count: 23)
     private static let badCodes: [String] = {
@@ -41,6 +44,17 @@ struct ScoutCommandTests {
         #expect(arm?.contains("u='\(Self.folder)hive-scout-linux-aarch64'") == true)
         #expect(arm?.contains("echo '\(Self.armHash)  hive-scout'") == true)
         #expect(arm?.hasSuffix("echo '\(Self.code)' | ./hive-scout install --ssh-user deploy)") == true)
+    }
+
+    @Test("On a Mac, the command downloads the universal binary and checks it with shasum, which every Mac has")
+    func mac() throws {
+        // Act
+        let command = ScoutCommand.install(try #require(Self.release), for: .mac, code: Self.code, sshUser: "tj")
+
+        // Assert
+        #expect(command?.contains("u='\(Self.folder)hive-scout-macos-universal'") == true)
+        #expect(command?.contains("echo '\(Self.macHash)  hive-scout' | shasum -a 256 -c\n") == true)
+        #expect(command?.hasSuffix("echo '\(Self.code)' | ./hive-scout install --ssh-user tj)") == true)
     }
 
     @Test("The update command installs the release keeping the enrollment, with no code")
@@ -122,7 +136,9 @@ struct ScoutCommandTests {
     )
     func badRelease(version: String, folder: String, hash: String) {
         // Act
-        let release = ScoutRelease(version: version, downloadFolder: folder, sha256X86: hash, sha256Arm: Self.armHash)
+        let release = ScoutRelease(
+            version: version, downloadFolder: folder, sha256X86: Self.x86Hash, sha256Arm: Self.armHash, sha256Mac: hash
+        )
 
         // Assert
         #expect(release == nil)

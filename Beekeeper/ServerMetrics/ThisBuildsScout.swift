@@ -13,12 +13,13 @@ enum ThisBuildsScout {
             version: value("ScoutVersion"),
             downloadFolder: value("ScoutDownloadURL"),
             sha256X86: value("ScoutSHA256LinuxX86_64"),
-            sha256Arm: value("ScoutSHA256LinuxAarch64")
+            sha256Arm: value("ScoutSHA256LinuxAarch64"),
+            sha256Mac: value("ScoutSHA256MacOSUniversal")
         )
     }()
 
-    /// The kind of CPU a Scout reported, such as `linux-aarch64`, to show its command first.
+    /// The platform a Scout reported, such as `linux-aarch64`, to show its command first.
     static func platform(reportedAs reported: String?) -> ScoutRelease.Platform? {
-        ScoutRelease.Platform.allCases.first { reported == "linux-\($0.cpu)" }
+        reported.flatMap(ScoutRelease.Platform.init(rawValue:))
     }
 }

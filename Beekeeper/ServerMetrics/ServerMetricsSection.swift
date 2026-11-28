@@ -40,7 +40,8 @@ struct ServerMetricsSection: View {
         } header: {
             Text("Metrics")
         }
-        .task(id: server.id) {
+        // The whole server, so confirming its host key or changing its connection checks it again.
+        .task(id: server) {
             let ssh = ScoutOverSSH(link: link, server: server)
             self.ssh = ssh
             Task { await ssh.refresh() }

@@ -8,6 +8,7 @@ import Testing
 
 /// A server answering Hive's probe with what it's told, and Scout answering each request with `answer`.
 private struct FakeScoutServer: Sendable {
+    var system = "Linux"
     var cpu = "x86_64"
     var access = "sudo"
     var installedVersion: String? = "0.1.0"
@@ -17,10 +18,11 @@ private struct FakeScoutServer: Sendable {
         guard command == ScoutProbe.command else {
             return ChildProcess.Result(status: 0, standardOutput: (try? JSONEncoder().encode(answer)) ?? Data(), standardError: Data())
         }
-        var lines = ["system Linux", "cpu \(cpu)", "init systemd", "rule-tool yes", "access \(access)"]
+        let (initSystem, platform) = system == "Darwin" ? ("launchd", "macos-universal") : ("systemd", "linux-\(cpu)")
+        var lines = ["system \(system)", "cpu \(cpu)", "init \(initSystem)", "rule-tool yes", "access \(access)"]
         if let installedVersion {
             lines.append("installed yes")
-            lines.append(#"status {"outcome":"done","version":"\#(installedVersion)","platform":"linux-\#(cpu)","message":""}"#)
+            lines.append(#"status {"outcome":"done","version":"\#(installedVersion)","platform":"\#(platform)","message":""}"#)
         } else {
             lines.append("installed no")
         }
@@ -30,6 +32,7 @@ private struct FakeScoutServer: Sendable {
 
 struct ScoutManagementTests {
     private static let binary = Data("hive-scout 0.2.0 for linux-x86_64".utf8)
+    private static let macBinary = Data("hive-scout 0.2.0 for macos-universal".utf8)
 
     private let carriedFolder: TemporaryDirectory
     private let fixture: APIFixture
@@ -38,11 +41,15 @@ struct ScoutManagementTests {
     init() async throws {
         carriedFolder = try TemporaryDirectory()
         try Self.binary.write(to: carriedFolder.url.appending(path: "hive-scout-linux-x86_64"))
-        let sha256 = Array(SHA256.hash(data: Self.binary))
-        let statement = ReleaseStatement(version: ScoutVersion(0, 2, 0), platform: "linux-x86_64", sha256: sha256)
-        // Hive checks only that the binary is the one the statement names; the server's Scout checks the signature.
-        let file = statement.signedText + "signature \(Data(repeating: 7, count: 64).base64EncodedString())\n"
-        try Data(file.utf8).write(to: carriedFolder.url.appending(path: "hive-scout-linux-x86_64.statement"))
+        // Hive.app carries the Mac's compressed.
+        let macCompressed = try (Self.macBinary as NSData).compressed(using: .lzfse) as Data
+        try macCompressed.write(to: carriedFolder.url.appending(path: "hive-scout-macos-universal.lzfse"))
+        for (platform, binary) in [("linux-x86_64", Self.binary), ("macos-universal", Self.macBinary)] {
+            let statement = ReleaseStatement(version: ScoutVersion(0, 2, 0), platform: platform, sha256: Array(SHA256.hash(data: binary)))
+            // Hive checks only that the binary is the one the statement names; the server's Scout checks the signature.
+            let file = statement.signedText + "signature \(Data(repeating: 7, count: 64).base64EncodedString())\n"
+            try Data(file.utf8).write(to: carriedFolder.url.appending(path: "hive-scout-\(platform).statement"))
+        }
         fixture = try APIFixture(scoutVersion: "0.2.0", scoutFolder: carriedFolder.url)
         try fixture.setAddressOptions()
         server = try await fixture.addServer()
@@ -50,7 +57,11 @@ struct ScoutManagementTests {
     }
 
     private var sha256: String {
-        SHA256.hash(data: Self.binary).map { String(format: "%02x", $0) }.joined()
+        Self.hex(SHA256.hash(data: Self.binary))
+    }
+
+    static func hex(_ digest: SHA256.Digest) -> String {
+        digest.map { String(format: "%02x", $0) }.joined()
     }
 
     private func serve(_ fake: FakeScoutServer) {
@@ -132,6 +143,28 @@ struct ScoutManagementTests {
         #expect(try scoutEvents() == [.enrollmentWindowOpened, .installed(version: "0.2.0")])
     }
 
+    @Test("On a Mac, of either CPU, install and update send Hive.app's universal binary")
+    func mac() async throws {
+        // Arrange
+        let macSHA256 = Self.hex(SHA256.hash(data: Self.macBinary))
+        serve(FakeScoutServer(system: "Darwin", cpu: "arm64", installedVersion: nil))
+
+        // Act
+        let installed = try await perform(.install, confirmed: true).decoded(as: ScoutActionResult.self)
+        let (_, installedBinary) = try lastSent()
+        serve(FakeScoutServer(system: "Darwin", cpu: "x86_64", access: "sudo-rule"))
+        let updated = try await perform(.update).decoded(as: ScoutActionResult.self)
+
+        // Assert
+        #expect(installed.outcome == .done)
+        #expect(fixture.ssh.ran.map(\.command).contains(ScoutManagementCommand.installCarried(sha256: macSHA256, through: .sudo)))
+        #expect(installedBinary == Self.macBinary)
+        #expect(updated.outcome == .done)
+        let (request, updatedBinary) = try lastSent()
+        #expect(request.statement?.contains("\nplatform macos-universal\n") == true)
+        #expect(updatedBinary == Self.macBinary)
+    }
+
     @Test("Install is refused without root, or where Scout is already, opening no window")
     func installRefused() async throws {
         for (fake, problem) in [
@@ -139,6 +172,7 @@ struct ScoutManagementTests {
             (FakeScoutServer(access: "none", installedVersion: nil), .noRootAccess),
             (FakeScoutServer(access: "root"), .alreadyInstalled),
             (FakeScoutServer(cpu: "armv7l", installedVersion: nil), .unsupported),
+            (FakeScoutServer(system: "FreeBSD", installedVersion: nil), .unsupported),
         ] {
             serve(fake)
             let result = try await perform(.install, confirmed: true).decoded(as: ScoutActionResult.self)

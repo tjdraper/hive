@@ -18,7 +18,8 @@ enum ScoutManagementCommand {
     /// Takes the request line, then the binary, from standard input: keeps the binary in a private
     /// temporary folder, checks it's whole, and hands the request to its `manage` as root. `read` takes
     /// the line a byte at a time, so the binary is left whole for `cat`. The temporary folder goes
-    /// either way. Nil without root.
+    /// either way. Every Mac has `shasum`, and only recent ones `sha256sum`, whose macOS version needs
+    /// `-` to read standard input. Nil without root.
     static func installCarried(sha256: String, through access: ScoutRootAccess) -> String? {
         guard access.canInstall, let prefix = rootPrefix(for: access), isSHA256(sha256) else { return nil }
         let run = (prefix + ["\"$d/hive-scout\"", "manage"]).joined(separator: " ")
@@ -28,7 +29,8 @@ enum ScoutManagementCommand {
             trap 'rm -rf "$d"' EXIT
             IFS= read -r request
             cat > "$d/hive-scout"
-            (cd "$d" && echo '\(sha256)  hive-scout' | sha256sum -c >/dev/null)
+            if command -v sha256sum >/dev/null 2>&1; then check='sha256sum -c -'; else check='shasum -a 256 -c -'; fi
+            (cd "$d" && echo '\(sha256)  hive-scout' | $check >/dev/null)
             chmod 700 "$d/hive-scout"
             printf '%s\\n' "$request" | \(run)
             """

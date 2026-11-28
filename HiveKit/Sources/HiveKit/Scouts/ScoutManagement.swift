@@ -4,7 +4,7 @@ import Foundation
 public struct ScoutServerCheck: Codable, Hashable, Sendable {
     /// The user Hive signs in as.
     public let sshUser: String
-    /// Nil for a CPU Scout isn't built for.
+    /// Nil for a system or CPU Scout isn't built for.
     public let platform: ScoutRelease.Platform?
     public let access: ScoutRootAccess
     /// Whether `sudo` or `doas` is installed, which Scout's rule for Hive's user needs.
@@ -62,10 +62,10 @@ public enum ScoutRootAccess: String, Codable, Hashable, Sendable {
 }
 
 public enum ScoutObstacle: String, Codable, Hashable, Sendable {
-    /// Scout runs on Linux only, for now.
-    case notLinux
+    /// Scout runs on Linux and macOS only.
+    case unsupportedSystem
     case unsupportedCPU
-    /// Neither systemd nor OpenRC started the server.
+    /// Neither systemd nor OpenRC started a Linux server.
     case unsupportedInitSystem
 }
 

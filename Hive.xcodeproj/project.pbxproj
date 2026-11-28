@@ -317,6 +317,8 @@
 				"$(SRCROOT)/build/scout/linux/hive-scout-linux-x86_64.statement",
 				"$(SRCROOT)/build/scout/linux/hive-scout-linux-aarch64",
 				"$(SRCROOT)/build/scout/linux/hive-scout-linux-aarch64.statement",
+				"$(SRCROOT)/build/scout/macos/hive-scout-macos-universal",
+				"$(SRCROOT)/build/scout/macos/hive-scout-macos-universal.statement",
 			);
 			name = "Embed Scout";
 			outputFileListPaths = (
@@ -326,10 +328,12 @@
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Scout/hive-scout-linux-x86_64.statement",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Scout/hive-scout-linux-aarch64",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Scout/hive-scout-linux-aarch64.statement",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Scout/hive-scout-macos-universal.lzfse",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Scout/hive-scout-macos-universal.statement",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Resources rather than MacOS, since codesign treats everything in Contents/MacOS as code.\nset -eu\ncopy() {\n    if [ ! -f \"$1\" ]; then\n        echo \"error: $1 is missing. Run Scripts/build-scout.sh, which builds Scout for Linux in Docker.\"\n        exit 1\n    fi\n    install -m \"$3\" \"$1\" \"$2\"\n}\nmkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\ncopy \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\" 755\ncopy \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_1\" 644\ncopy \"$SCRIPT_INPUT_FILE_2\" \"$SCRIPT_OUTPUT_FILE_2\" 755\ncopy \"$SCRIPT_INPUT_FILE_3\" \"$SCRIPT_OUTPUT_FILE_3\" 644\n";
+			shellScript = "# Resources rather than MacOS, since codesign treats everything in Contents/MacOS as code.\nset -eu\nneed() {\n    if [ ! -f \"$1\" ]; then\n        echo \"error: $1 is missing. Run Scripts/build-scout.sh, which builds Scout for Linux in Docker and for macOS.\"\n        exit 1\n    fi\n}\ncopy() {\n    need \"$1\"\n    install -m \"$3\" \"$1\" \"$2\"\n}\nmkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\ncopy \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\" 755\ncopy \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_1\" 644\ncopy \"$SCRIPT_INPUT_FILE_2\" \"$SCRIPT_OUTPUT_FILE_2\" 755\ncopy \"$SCRIPT_INPUT_FILE_3\" \"$SCRIPT_OUTPUT_FILE_3\" 644\ncopy \"$SCRIPT_INPUT_FILE_5\" \"$SCRIPT_OUTPUT_FILE_5\" 644\n# Compressed, since exporting a Developer ID build signs every Mach-O file in the app again, which\n# would change its hash from the one its statement names. Hive decompresses it.\nneed \"$SCRIPT_INPUT_FILE_4\"\ncompression_tool -encode -a lzfse -i \"$SCRIPT_INPUT_FILE_4\" -o \"$SCRIPT_OUTPUT_FILE_4\"\nchmod 644 \"$SCRIPT_OUTPUT_FILE_4\"\n";
 		};
 		A10100000000000000000011 /* Write Launchd Plist */ = {
 			isa = PBXShellScriptBuildPhase;

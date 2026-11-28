@@ -15,7 +15,8 @@ enum ScoutProbe {
         r='{"request":"status"}'
         echo "system $(uname -s)"
         echo "cpu $(uname -m)"
-        if [ -d /run/systemd/system ]; then echo "init systemd"
+        if [ "$(uname -s)" = Darwin ]; then echo "init launchd"
+        elif [ -d /run/systemd/system ]; then echo "init systemd"
         elif [ -d /run/openrc ]; then echo "init openrc"
         else echo "init other"; fi
         has() { command -v "$1" >/dev/null 2>&1; }
@@ -53,12 +54,12 @@ enum ScoutProbe {
               let access = values["access"].flatMap(access(named:))
         else { return nil }
 
-        let platform = Self.platform(cpu: cpu)
-        let obstacle: ScoutObstacle? = if system != "Linux" {
-            .notLinux
+        let platform = Self.platform(system: system, cpu: cpu)
+        let obstacle: ScoutObstacle? = if !["Linux", "Darwin"].contains(system) {
+            .unsupportedSystem
         } else if platform == nil {
             .unsupportedCPU
-        } else if !["systemd", "openrc"].contains(initSystem) {
+        } else if !(system == "Darwin" ? ["launchd"] : ["systemd", "openrc"]).contains(initSystem) {
             .unsupportedInitSystem
         } else {
             nil
@@ -74,11 +75,13 @@ enum ScoutProbe {
         )
     }
 
-    /// As `uname -m` prints it. Some kernels call 64-bit ARM `arm64`.
-    static func platform(cpu: String) -> ScoutRelease.Platform? {
-        switch cpu {
-        case "x86_64", "amd64": .x86
-        case "aarch64", "arm64": .arm
+    /// As `uname -s` and `uname -m` print them. Some Linux kernels call 64-bit ARM `arm64`, and a Mac
+    /// takes one binary for both its CPUs.
+    static func platform(system: String, cpu: String) -> ScoutRelease.Platform? {
+        switch (system, cpu) {
+        case ("Linux", "x86_64"), ("Linux", "amd64"): .x86
+        case ("Linux", "aarch64"), ("Linux", "arm64"): .arm
+        case ("Darwin", "x86_64"), ("Darwin", "arm64"): .mac
         default: nil
         }
     }
@@ -95,11 +98,11 @@ enum ScoutProbe {
         }
     }
 
-    /// Only a version a release could have, from a status Scout answered for the server's own CPU.
+    /// Only a version a release could have, from a status Scout answered for the server's own platform.
     private static func installedVersion(in line: String, platform: ScoutRelease.Platform?) -> String? {
         guard let response = try? JSONDecoder().decode(ManagementResponse.self, from: Data(line.utf8)),
               response.outcome == .done,
-              let platform, response.platform == "linux-\(platform.cpu)",
+              let platform, response.platform == platform.rawValue,
               let version = ScoutVersion(parsing: response.version)
         else { return nil }
         return version.description

@@ -4,17 +4,16 @@ import Foundation
 /// SHA-256s. Built into Beekeeper, so a Hive taken over by someone else can't point a server at a
 /// binary of its own.
 public struct ScoutRelease: Hashable, Sendable {
+    /// Each has a binary of its own. The raw value is the platform as Scout reports it and its
+    /// statement names it.
     public enum Platform: String, CaseIterable, Codable, Hashable, Sendable {
-        case x86 = "x86_64"
-        case arm = "aarch64"
+        case x86 = "linux-x86_64"
+        case arm = "linux-aarch64"
+        /// One universal binary for both a Mac's CPUs.
+        case mac = "macos-universal"
 
-        /// As `uname -m` prints it.
-        public var cpu: String {
-            rawValue
-        }
-
-        var fileName: String {
-            "hive-scout-linux-\(rawValue)"
+        public var fileName: String {
+            "hive-scout-\(rawValue)"
         }
     }
 
@@ -25,13 +24,13 @@ public struct ScoutRelease: Hashable, Sendable {
 
     /// Nil when any value is missing or isn't what a release writes, such as in a development build,
     /// which has nowhere to download from.
-    public init?(version: String, downloadFolder: String, sha256X86: String, sha256Arm: String) {
+    public init?(version: String, downloadFolder: String, sha256X86: String, sha256Arm: String, sha256Mac: String) {
         guard Self.isVersion(version), Self.isDownloadFolder(downloadFolder),
-              [sha256X86, sha256Arm].allSatisfy(Self.isSHA256)
+              [sha256X86, sha256Arm, sha256Mac].allSatisfy(Self.isSHA256)
         else { return nil }
         self.version = version
         self.downloadFolder = downloadFolder
-        sha256 = [.x86: sha256X86, .arm: sha256Arm]
+        sha256 = [.x86: sha256X86, .arm: sha256Arm, .mac: sha256Mac]
     }
 
     private static func isVersion(_ text: String) -> Bool {
@@ -90,11 +89,13 @@ public enum ScoutCommand {
 
     private static func download(_ release: ScoutRelease, for platform: ScoutRelease.Platform, then install: String) -> String {
         let hash = release.sha256[platform] ?? ""
+        // Every Mac has `shasum`, and only recent ones `sha256sum`.
+        let check = platform == .mac ? "shasum -a 256 -c" : "sha256sum -c"
         return """
         (set -e; d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; cd "$d"
         u='\(release.downloadFolder)\(platform.fileName)'
         curl -fsSLo hive-scout "$u" || wget -qO hive-scout "$u"
-        echo '\(hash)  hive-scout' | sha256sum -c
+        echo '\(hash)  hive-scout' | \(check)
         chmod 700 hive-scout
         \(install))
         """

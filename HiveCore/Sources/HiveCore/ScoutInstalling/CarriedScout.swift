@@ -34,14 +34,22 @@ public struct CarriedScout: Sendable {
 
     /// Nil when Hive.app carries none for the platform, or its statement doesn't name its binary.
     func release(for platform: ScoutRelease.Platform) -> Release? {
-        let binaryFile = folder.appending(path: "hive-scout-linux-\(platform.cpu)", directoryHint: .notDirectory)
+        let binaryFile = folder.appending(path: platform.fileName, directoryHint: .notDirectory)
         guard let statementText = try? String(contentsOf: binaryFile.appendingPathExtension("statement"), encoding: .utf8),
               let (statement, _) = ReleaseStatement.parse(statementText),
-              statement.platform == "linux-\(platform.cpu)",
-              let binary = try? Data(contentsOf: binaryFile),
+              statement.platform == platform.rawValue,
+              let binary = Self.binary(at: binaryFile, for: platform),
               Array(SHA256.hash(data: binary)) == statement.sha256
         else { return nil }
         let sha256 = statement.sha256.map { String(format: "%02x", $0) }.joined()
         return Release(version: statement.version, statement: statementText, binary: binary, sha256: sha256)
+    }
+
+    /// The Mac's is compressed with LZFSE, since exporting a Developer ID build signs every Mach-O file in
+    /// the app again, which would change its hash from the one its statement names.
+    private static func binary(at file: URL, for platform: ScoutRelease.Platform) -> Data? {
+        guard platform == .mac else { return try? Data(contentsOf: file) }
+        guard let compressed = try? Data(contentsOf: file.appendingPathExtension("lzfse")) else { return nil }
+        return try? (compressed as NSData).decompressed(using: .lzfse) as Data
     }
 }

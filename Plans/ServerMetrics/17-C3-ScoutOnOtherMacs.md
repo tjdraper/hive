@@ -45,3 +45,25 @@ Follow-ups:
 
 - **Starting at boot** isn't checked: launchd loading the plist on its own when the Mac starts. Check the next time Ivy restarts.
 - **On a Mac every line Scout logs goes to the system log,** including `install`'s prompt for the code, never the code itself.
+
+## Session 2
+
+Done: installing from Beekeeper over SSH, a release rehearsal with the Mac binary, and the checks on Ivy. C3 is done.
+
+What was decided along the way:
+
+- **`ScoutRelease.Platform`** names each platform as Scout reports it and its statement names it (`linux-x86_64`, `linux-aarch64`, `macos-universal`), so its raw values changed. Nothing has been released, so no older Beekeeper reads them. `ScoutObstacle.notLinux` became `unsupportedSystem`.
+- **The probe** says `init launchd` on a Mac, and takes Darwin on either CPU as the Mac's one universal binary. A Mac's admin `sudo` asks for a password, which counts as no access, so Add Metrics shows the command with `--ssh-user`, and Scout's `sudo` rule lets Hive update and uninstall from then on.
+- **Checking a binary's hash:** macOS 27.2 has `sha256sum`, but it reads standard input only when given `-`, and older Macs may have only `shasum`. The install script Hive runs uses `sha256sum -c -` where it's there and `shasum -a 256 -c -` otherwise, which Debian, Alpine and Rocky accept too. A test runs the script on the Mac with each. Beekeeper's pasted command for a Mac uses `shasum`.
+- **`Hive.app` carries the Mac binary compressed with LZFSE** (`hive-scout-macos-universal.lzfse`, 8 MB where the binary is 26 MB). Exporting a Developer ID build signs every Mach-O file in the app again, wherever it is and whatever its mode, which changes its hash from the one its statement and Beekeeper name; the first rehearsal caught it. `CarriedScout` decompresses it in memory and checks it against its statement as before. The release script decompresses it to check it and publishes that copy, which is the one `build-scout.sh` signed.
+- **The rehearsal** (`2026.4.91`) passed: the Mac binary's Developer ID signature, hardened runtime and timestamp, its statement signed with Sparkle's key, the hashes in both apps, and its line in `hive-scout-SHA256SUMS`.
+- **Beekeeper's metrics section checks the server again whenever it changes,** such as its host key being confirmed. It checked once when the page opened, keeping that copy of the server, so on a server just added, whose host key was confirmed with the page open, it never offered Update or Uninstall until the page was opened again. The fix builds and passes the tests but hasn't been tried in an installed build; Ivy's checks below opened the page again instead.
+
+Checked on Ivy (2026-11-28), against an installed test build, with Ivy added as a server Hive signs in to as `tj` over Tailscale, with Hive's key limited to the Hive's own addresses:
+
+- **Add Metrics** found no root access, since `tj`'s `sudo` asks for a password, and showed the code. A hand-built Scout 0.2.9 installed with it and `--ssh-user tj`. Its `sudo` rule let `sudo -n hive-scout manage` run without a password and nothing else: `sudo -n true` and `sudo -n hive-scout uninstall` still asked for one.
+- **The probe over SSH,** through `tj`'s login shell, fish, found Darwin, launchd, the rule and 0.2.9.
+- **Update Scout** sent the 0.3.0 that `Hive.app` carries, whose hash on Ivy matched its statement, and restarted it, with a sample every 10 seconds throughout. Hive recorded 0.3.0.
+- **Uninstall Scout** left no process, service, plist, binary, state folder, rule, user or group.
+
+Starting at boot is still a follow-up, as above. Ivy's `authorized_keys` keeps Hive's key for the Ivy server until the server is removed.

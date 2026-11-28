@@ -129,7 +129,7 @@ extension ScoutActionProblem {
 extension ScoutObstacle {
     var message: String {
         switch self {
-        case .notLinux: "Scout runs on Linux only, and this server runs another system."
+        case .unsupportedSystem: "Scout runs on Linux and macOS only, and this server runs another system."
         case .unsupportedCPU: "Scout is built for x86_64 and aarch64 only, and this server has another CPU."
         case .unsupportedInitSystem:
             "This server isn't run by systemd or OpenRC, so Scout can't install itself as a service. "

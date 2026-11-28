@@ -344,11 +344,10 @@ mkdir -p "$OUTPUT_DIR"
 step "Building the bundled rsync"
 "$REPO_ROOT/Scripts/build-rsync.sh"
 
-step "Building Scout for Linux, signed with the Sparkle key"
+step "Building Scout, signed with the Sparkle key"
 "$REPO_ROOT/Scripts/build-scout.sh" --release
 readonly SCOUT_DIR="$REPO_ROOT/build/scout/linux"
-readonly SCOUT_FILES=(hive-scout-linux-x86_64 hive-scout-linux-aarch64)
-readonly SCOUT_MAC_BINARY="$REPO_ROOT/build/scout/macos/hive-scout-macos-universal"
+readonly SCOUT_FILES=(hive-scout-linux-x86_64 hive-scout-linux-aarch64 hive-scout-macos-universal)
 
 # Where the command Beekeeper builds downloads Scout from. A rehearsal has nowhere a server could reach.
 if [[ -n "$REHEARSAL" ]]; then
@@ -415,31 +414,43 @@ for embedded in "Contents/MacOS/HiveDaemon" "Contents/MacOS/rsync"; do
     grep -q "flags=.*runtime" <<<"$signature" || fail "$embedded in Hive.app isn't signed with the hardened runtime"
 done
 # Each binary is the one its statement and both apps name, and its statement is signed with the Sparkle
-# key, which is the one key a released Scout takes updates from.
+# key, which is the one key a released Scout takes updates from. Hive.app carries the Mac binary
+# compressed (the Embed Scout build phase says why), so each is checked as the release publishes it.
 step "Checking Scout's binaries"
 scout_resources="$hive_app/Contents/Resources/Scout"
+scout_release="$WORK_DIR/scout"
+mkdir -p "$scout_release"
 for file in "${SCOUT_FILES[@]}"; do
-    binary="$scout_resources/$file"
-    [[ -f "$binary" && -f "$binary.statement" ]] || fail "Hive.app doesn't carry $file and its statement"
+    carried="$scout_resources/$file"
+    binary="$scout_release/$file"
+    [[ -f "$carried.statement" ]] || fail "Hive.app doesn't carry $file's statement"
+    if [[ -f "$carried.lzfse" ]]; then
+        compression_tool -decode -a lzfse -i "$carried.lzfse" -o "$binary"
+    else
+        [[ -f "$carried" ]] || fail "Hive.app doesn't carry $file"
+        cp "$carried" "$binary"
+    fi
+    cp "$carried.statement" "$binary.statement"
     hash="$(shasum -a 256 "$binary" | cut -d ' ' -f 1)"
     [[ "$(sed -n 's/^sha256 //p' "$binary.statement")" == "$hash" ]] || fail "$file's statement names another binary"
-    plist_key="ScoutSHA256Linux$(echo "${file##*-linux-}" | sed 's/^x86_64$/X86_64/; s/^aarch64$/Aarch64/')"
+    case "$file" in
+        *-linux-x86_64) plist_key="ScoutSHA256LinuxX86_64" ;;
+        *-linux-aarch64) plist_key="ScoutSHA256LinuxAarch64" ;;
+        *-macos-universal) plist_key="ScoutSHA256MacOSUniversal" ;;
+    esac
     for app in "${APPS[@]}"; do
         [[ "$(info_value "$WORK_DIR/export-$app/$app.app" "$plist_key")" == "$hash" ]] || fail "$app's $plist_key isn't $file's hash"
     done
     check_statement_signature "$binary"
 done
-# The Mac binary isn't in Hive.app. A curl download isn't quarantined, so Gatekeeper never checks it,
-# and it's notarized below for anyone who downloads it in a browser.
-[[ -f "$SCOUT_MAC_BINARY" && -f "$SCOUT_MAC_BINARY.statement" ]] || fail "no Mac Scout and statement in build/scout/macos"
-[[ "$(sed -n 's/^sha256 //p' "$SCOUT_MAC_BINARY.statement")" == "$(shasum -a 256 "$SCOUT_MAC_BINARY" | cut -d ' ' -f 1)" ]] \
-    || fail "the Mac Scout's statement names another binary"
-signature="$(codesign --display --verbose=2 "$SCOUT_MAC_BINARY" 2>&1)"
-codesign --verify --strict "$SCOUT_MAC_BINARY" || fail "the Mac Scout's signature doesn't verify"
+# A curl download isn't quarantined, so Gatekeeper never checks the Mac binary, but it's notarized below
+# for anyone who downloads it in a browser.
+scout_mac_binary="$scout_release/hive-scout-macos-universal"
+signature="$(codesign --display --verbose=2 "$scout_mac_binary" 2>&1)"
+codesign --verify --strict "$scout_mac_binary" || fail "the Mac Scout's signature doesn't verify"
 grep -q "flags=.*runtime" <<<"$signature" || fail "the Mac Scout isn't signed with the hardened runtime"
 grep -q "Authority=Developer ID Application" <<<"$signature" || fail "the Mac Scout isn't signed with Developer ID"
 grep -q "^Timestamp=" <<<"$signature" || fail "the Mac Scout's signature has no secure timestamp, which notarization needs"
-check_statement_signature "$SCOUT_MAC_BINARY"
 for app in "${APPS[@]}"; do
     [[ "$(info_value "$WORK_DIR/export-$app/$app.app" ScoutDownloadURL)" == "$scout_download_url" ]] \
         || fail "$app's ScoutDownloadURL isn't '$scout_download_url'"
@@ -472,7 +483,7 @@ if [[ -z "$REHEARSAL" ]]; then
     # A bare binary can be notarized but not stapled, so Gatekeeper looks its ticket up online.
     step "Notarizing Scout for macOS (this waits for Apple)"
     submission="$WORK_DIR/hive-scout-macos-notarization.zip"
-    ditto -c -k "$SCOUT_MAC_BINARY" "$submission"
+    ditto -c -k "$scout_mac_binary" "$submission"
     xcrun notarytool submit "$submission" "${notary_key[@]}" --wait
 fi
 
@@ -553,14 +564,12 @@ done
 step "Adding Scout's binaries to the release"
 # The binaries are attached to the release under the names the command Beekeeper builds downloads.
 (
-    cd "$scout_resources"
+    cd "$scout_release"
     for file in "${SCOUT_FILES[@]}"; do
         cp "$file" "$file.statement" "$OUTPUT_DIR/"
     done
     shasum -a 256 "${SCOUT_FILES[@]}" > "$OUTPUT_DIR/hive-scout-SHA256SUMS"
 )
-cp "$SCOUT_MAC_BINARY" "$SCOUT_MAC_BINARY.statement" "$OUTPUT_DIR/"
-(cd "$(dirname "$SCOUT_MAC_BINARY")" && shasum -a 256 "$(basename "$SCOUT_MAC_BINARY")") >> "$OUTPUT_DIR/hive-scout-SHA256SUMS"
 
 # --- Next steps ------------------------------------------------------------
 

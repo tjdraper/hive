@@ -1,20 +1,20 @@
 import HiveKit
 import SwiftUI
 
-/// A command to run on a server, for the kind of CPU chosen, since each gets its own Scout binary.
+/// A command to run on a server, for the system and CPU chosen, since each gets its own Scout binary.
 struct PlatformCommand: View {
     @Binding var platform: ScoutRelease.Platform
     let command: (ScoutRelease.Platform) -> String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("CPU", selection: $platform) {
+            Picker("Platform", selection: $platform) {
                 ForEach(ScoutRelease.Platform.allCases, id: \.self) { platform in
                     Text(platform.label).tag(platform)
                 }
             }
             .pickerStyle(.segmented)
-            Text("`uname -m` on the server prints which it has.")
+            Text("`uname -sm` on the server prints which it has.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             if let text = command(platform) {
@@ -42,8 +42,9 @@ struct CommandBox: View {
 extension ScoutRelease.Platform {
     var label: String {
         switch self {
-        case .x86: "x86_64 (Intel, AMD)"
-        case .arm: "aarch64 (ARM)"
+        case .x86: "Linux x86_64"
+        case .arm: "Linux aarch64"
+        case .mac: "macOS"
         }
     }
 }
