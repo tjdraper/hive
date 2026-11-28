@@ -297,21 +297,16 @@ installer_signing_works() {
     return "$status"
 }
 
-# macOS asks before a tool uses a key it hasn't been allowed, such as one just imported, and over SSH
-# it can't ask, so signing fails. Signing an empty package now brings that to the start of the run,
-# rather than after the apps are notarized. At the screen, macOS asks; over SSH, the script lets Apple's
-# signing tools use the login keychain's keys, which asks for the login password in the terminal.
+# A key's access list names the apps that may use it without asking. One imported by double-clicking
+# names none, so productbuild has to ask, and over SSH macOS can't, so signing fails. `security` can't
+# add an app to an existing key's list. Signing an empty package now brings this to the start of the
+# run, rather than after the apps are notarized.
 if [[ -n "$INSTALLER_IDENTITY" ]] && ! installer_signing_works; then
+    echo "$signing_log" >&2
     grep -q "errSecInteractionNotAllowed" <<<"$signing_log" \
-        || { echo "$signing_log" >&2; fail "couldn't sign a package with the Developer ID Installer certificate"; }
-    [[ -t 0 ]] || fail "productbuild may not use the Developer ID Installer key without asking, and nothing here can answer (see Scripts/README.md)"
-    echo "macOS can't ask here whether productbuild may use the Developer ID Installer key, so this lets"
-    echo "Apple's signing tools use the login keychain's keys without asking. It needs your login password."
-    # It lists every key it changed on standard output; the password prompt goes to the terminal.
-    security set-key-partition-list -S apple-tool:,apple: -s "$HOME/Library/Keychains/login.keychain-db" >/dev/null \
-        || fail "couldn't let Apple's signing tools use the login keychain's keys"
-    installer_signing_works \
-        || { echo "$signing_log" >&2; fail "couldn't sign a package with the Developer ID Installer certificate"; }
+        && fail "productbuild may not use the Developer ID Installer key without asking, and macOS can't ask here.
+Run this once at the Mac's screen and choose Always Allow (see Scripts/README.md)."
+    fail "couldn't sign a package with the Developer ID Installer certificate"
 fi
 
 if [[ -z "$REHEARSAL" ]]; then
