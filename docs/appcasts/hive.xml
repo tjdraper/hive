@@ -3,6 +3,26 @@
     <channel>
         <title>Hive</title>
         <item>
+            <title>2026.5</title>
+            <pubDate>Sat, 28 Nov 2026 17:38:57 -0600</pubDate>
+            <link>https://github.com/tjdraper/hive</link>
+            <sparkle:version>2026.5</sparkle:version>
+            <sparkle:shortVersionString>2026.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## [2026.5] - 2026-11-28
+
+### Added
+
+- Server metrics. Scout, a small program on each server, sends its CPU, memory, swap, pressure, disks, network, processes, Docker containers, and systemd services to Hive every 10 seconds. It runs on Linux (x86_64 and aarch64, systemd or OpenRC) and macOS.
+- Beekeeper installs, updates, and uninstalls Scout over SSH where Hive has root access, and otherwise gives a command to run once as root.
+- A live metrics dashboard of every server, and a page for each with history up to a year, its processes, containers, and services at any moment, and when each disk will fill.
+- The Hive Mac's own metrics on the dashboard, with nothing to install, and a setting to turn them off.
+- Email when a server stops reporting, runs short of disk, memory, or CPU, its clock runs ahead, or it restarts, with limits for each server.
+- Servers can be added by name only, for metrics, with SSH details added later for backups.
+]]></description>
+            <enclosure url="https://github.com/tjdraper/hive/releases/download/v2026.5/Hive-2026.5.zip" length="44839974" type="application/octet-stream" sparkle:edSignature="AApLEhURS+ZapBWbqsj3dofRz7C2V4sgvnlCpo7pFXy1S99sHmPb3hy6V3dLvC22BGuy3lIKDou2gdvrFB/gCw=="/>
+        </item>
+        <item>
             <title>2026.4</title>
             <pubDate>Sat, 14 Nov 2026 15:33:46 -0600</pubDate>
             <link>https://github.com/tjdraper/hive</link>
@@ -39,26 +59,6 @@
 - A Hive’s overview uses the same grouped layout as its server and job pages.
 ]]></description>
             <enclosure url="https://github.com/tjdraper/hive/releases/download/v2026.3/Hive-2026.3.zip" length="19991440" type="application/octet-stream" sparkle:edSignature="xXMzmqLtptVX9PtFG13qOAf4crxFPZVBURI066mTkEgkyYuL+CrpGntVBx6cOtn+SDQiuIvxVQ5njVvJnfSqAw=="/>
-        </item>
-        <item>
-            <title>2026.2</title>
-            <pubDate>Fri, 13 Nov 2026 11:28:15 -0600</pubDate>
-            <link>https://github.com/tjdraper/hive</link>
-            <sparkle:version>2026.2</sparkle:version>
-            <sparkle:shortVersionString>2026.2</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[## [2026.2] - 2026-11-13
-
-### Added
-
-- If opened in a location other than `/Applications`, Beekeeper offers to move itself to the Applications folder, where it can update itself.
-- A job's snapshot list shows how much its snapshots share, so the sizes add up to the total.
-
-### Fixed
-
-- Beekeeper can connect to a Hive at a Tailscale address.
-]]></description>
-            <enclosure url="https://github.com/tjdraper/hive/releases/download/v2026.2/Hive-2026.2.zip" length="19901430" type="application/octet-stream" sparkle:edSignature="n1uKiV7tpYrFNyalOgZPLw4uJt7kw/YkQPgEm9VTJuED18nOS3aTZHOwkX4jQEKXu7LyFthiceLYxVYSTxisCA=="/>
         </item>
     </channel>
 </rss>
