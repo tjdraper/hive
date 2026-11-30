@@ -55,6 +55,25 @@ struct FigureAlertTests {
         #expect(try fixture.subjects() == ["CPU busy: “Studio Web”", "CPU busy: “Studio Web”"])
     }
 
+    @Test("A Mac's busy CPU ends after an hour within its limits, though a Mac reports no steal")
+    func cpuClearsWithoutSteal() async throws {
+        // Arrange
+        let fixture = try await MetricAlertFixture()
+        try fixture.reportLive(for: 15) { $0.cpu?.use = CPUUse(user: 0.95, system: 0, ioWait: nil, steal: nil) }
+        await fixture.check()
+        let opened = try fixture.alerts()
+
+        // Act
+        try fixture.reportLive(for: 50) { $0.cpu?.use = CPUUse(user: 0.1, system: 0, ioWait: nil, steal: nil) }
+        let afterFifty = try fixture.alerts()
+        try fixture.reportLive(for: 30) { $0.cpu?.use = CPUUse(user: 0.1, system: 0, ioWait: nil, steal: nil) }
+
+        // Assert
+        #expect(opened == [.cpuBusy])
+        #expect(afterFifty == [.cpuBusy])
+        #expect(try fixture.alerts().isEmpty)
+    }
+
     @Test("Steal and load each count as a busy CPU on their own")
     func stealAndLoad() async throws {
         // Arrange

@@ -180,7 +180,11 @@ struct FigureAlertCheck: Sendable {
 
         let isOpen = open.contains { if case .cpuBusy = $0 { true } else { false } }
         if isOpen {
-            let cleared = figures.allSatisfy { $0.history.hasCleared($0.isOver, over: duration, for: Self.clearedAfter, upTo: end) }
+            // A Mac never reports steal, so a figure the server didn't send is left out, but a server that
+            // sent none of them hasn't cleared.
+            let reported = figures.filter { !$0.history.samples.isEmpty }
+            let cleared = !reported.isEmpty
+                && reported.allSatisfy { $0.history.hasCleared($0.isOver, over: duration, for: Self.clearedAfter, upTo: end) }
             return cleared ? [.resolve(.cpuBusy(serverID: serverID), notice: nil)] : []
         }
         let over = figures.map { figure in
