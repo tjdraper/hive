@@ -3,6 +3,21 @@
     <channel>
         <title>Beekeeper</title>
         <item>
+            <title>2026.6</title>
+            <pubDate>Mon, 30 Nov 2026 13:03:32 -0600</pubDate>
+            <link>https://github.com/tjdraper/hive</link>
+            <sparkle:version>2026.6</sparkle:version>
+            <sparkle:shortVersionString>2026.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## [2026.6] - 2026-11-30
+
+### Fixed
+
+- A Mac's CPU busy alert ends once its CPU has been within its limits for an hour, instead of staying open for good.
+]]></description>
+            <enclosure url="https://github.com/tjdraper/hive/releases/download/v2026.6/Beekeeper-2026.6.zip" length="6321639" type="application/octet-stream" sparkle:edSignature="fsoEUXz+uq97Yq2wyK9ovS1FyLuW8yVnfPd6ulgAdkIbA2IhQkrlo/LjDZGsrxqao5l9YOllGex0BIDQNoynAA=="/>
+        </item>
+        <item>
             <title>2026.5</title>
             <pubDate>Sat, 28 Nov 2026 17:39:00 -0600</pubDate>
             <link>https://github.com/tjdraper/hive</link>
@@ -36,29 +51,6 @@
 - Beekeeper connects through whichever of a Hive’s addresses answers, instead of failing when the first one can’t be reached.
 ]]></description>
             <enclosure url="https://github.com/tjdraper/hive/releases/download/v2026.4/Beekeeper-2026.4.zip" length="5081885" type="application/octet-stream" sparkle:edSignature="adcFquh4QpLd26m2pPt0Bz4EVunq9Kwnk3c67uPzoE+ChssR4Kl04dc9sQ9mkiQsHGV1yb3knAp+VOUstEaNDQ=="/>
-        </item>
-        <item>
-            <title>2026.3</title>
-            <pubDate>Sat, 14 Nov 2026 15:01:01 -0600</pubDate>
-            <link>https://github.com/tjdraper/hive</link>
-            <sparkle:version>2026.3</sparkle:version>
-            <sparkle:shortVersionString>2026.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[## [2026.3] - 2026-11-14
-
-### Added
-
-- Beekeeper for iPhone and iPad.
-- Hive advertises itself on the local network with Bonjour, so nearby devices find it.
-- Pairing by scanning the QR code with the camera.
-- Hive emails 14 days, and again at 3 days before the TestFlight of Beekeeper on an iPhone or iPad expires.
-- The device list shows each device’s Beekeeper build and when it expires.
-
-### Changed
-
-- A Hive’s overview uses the same grouped layout as its server and job pages.
-]]></description>
-            <enclosure url="https://github.com/tjdraper/hive/releases/download/v2026.3/Beekeeper-2026.3.zip" length="5065197" type="application/octet-stream" sparkle:edSignature="w6lTBWSbjh0/q3dbsDkcqTAYzxhdXUGJSh8ZGJC6absIaKNlau4+GlrcO256WzX3/JgLXSBFpvZIHW7AQbIVAQ=="/>
         </item>
     </channel>
 </rss>
